@@ -13,6 +13,12 @@ The GUI requests administrator authentication once when it opens. Check the gate
 
 The page lives in this project's `site/nearyou` directory. It displays the visitor's IP and one **위치 공유하기** button. On load it records browser/device information; on button press it requests browser location permission. Results are written to `logs/events.jsonl` and summarized in the GUI with the visitor IP. A successful location result includes a clickable Google Maps link. The device row's **정보 보기** button becomes available when its OS/browser information arrives, even before location sharing; after location sharing, it also shows a link to that device's latest shared position. The original Seeker directory and `seeker.py` are not needed. The `test.com` certificate is temporary and self-signed, so clients may need to accept a browser warning. The GUI never installs trust certificates. Sleeping devices, client isolation, and encrypted DNS can limit the observed device list or the demonstration.
 
+## Presentation view on another network
+
+On startup, the GUI starts a separate **read-only** dashboard and asks the locally installed, configured `ngrok` agent for a temporary HTTPS URL. Copy the URL from the GUI's **발표용 화면** row to the presentation computer. The browser asks for HTTP Basic authentication: username `presenter`, password shown beside the URL in the Kali GUI. The dashboard updates every two seconds and shows the device table, status, log, device information, and the last shared location's Google Maps link. It cannot select devices or start/stop spoofing. Closing the GUI stops the dashboard and the ngrok process; the URL and password change on the next launch.
+
+`ngrok` must be installed and signed in once on the Kali machine for external access. Its account token stays in ngrok's local configuration and is not included in this repository. If ngrok is unavailable, the local demonstration GUI still runs and shows the connection error in its log. Share the dashboard URL and password only with the presenter because it contains participant IP, device, and shared location data.
+
 ## Status meanings
 
 - **DNS 관측**: a DNS answer for `test.com` to that device appeared in a dnsmasq log.
@@ -29,4 +35,4 @@ When Wi-Fi provides no usable IPv6 address to the Kali machine, selected devices
 
 ## Dependencies
 
-Python 3 with PyQt5, psutil, and Scapy, plus `nmcli`, `ip`, `nmap`, `pkexec`, `arpspoof`, `iptables`, `ip6tables`, `dnsmasq`, `php`, `nginx`, `openssl`, and `dig`.
+Python 3 with PyQt5, psutil, and Scapy, plus `nmcli`, `ip`, `nmap`, `pkexec`, `arpspoof`, `iptables`, `ip6tables`, `dnsmasq`, `php`, `nginx`, `openssl`, and `dig`. External presentation view additionally requires a configured `ngrok` CLI.

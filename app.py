@@ -7,10 +7,12 @@ from pathlib import Path
 import html
 import json
 import re
+import shutil
 import signal
 import subprocess
 import sys
 import time
+from urllib.parse import urlparse
 
 import psutil
 from PyQt5.QtCore import QProcess, QTimer, Qt
@@ -19,6 +21,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QHBoxLayout, QLabe
     QTextBrowser, QVBoxLayout, QWidget)
 
 from discovery import Device, DiscoveryError, Topology, discover_topology, scan_devices
+from dashboard_server import DashboardServer
 from event_monitor import Event, EventMonitor, google_maps_url
 from ipv6_runtime import Ipv6Lease
 from services import ServiceManager, find_existing_services
@@ -28,6 +31,24 @@ ROOT = Path(__file__).resolve().parent
 TEMPLATE = ROOT / "site/nearyou"
 LOGS = ROOT / "logs"
 STATE = Path.home() / ".local/state/hotspot-lab-gui"
+
+
+def parse_ngrok_url(line: str) -> str:
+    try:
+        entry = json.loads(line)
+        if entry.get("msg") != "started tunnel":
+            return ""
+        url = entry.get("url", "")
+        parsed = urlparse(url)
+        allowed = (".ngrok-free.dev", ".ngrok-free.app", ".ngrok.app", ".ngrok.io")
+        if (parsed.scheme == "https" and parsed.hostname and
+                any(parsed.hostname.endswith(suffix) for suffix in allowed) and
+                not parsed.username and not parsed.password and not parsed.port and
+                not parsed.path and not parsed.query and not parsed.fragment):
+            return url
+    except (ValueError, AttributeError, TypeError):
+        pass
+    return ""
 
 
 class MainWindow(QMainWindow):
@@ -58,6 +79,11 @@ class MainWindow(QMainWindow):
         self.known_ipv6_path = STATE / "known_ipv6.json"
         self.last_health_check = 0.0
         self.external_spoofers = False
+        self.dashboard: DashboardServer | None = None
+        self.tunnel: QProcess | None = None
+        self.tunnel_buffer = b""
+        self.tunnel_error = ""
+        self.closing = False
 
         central = QWidget()
         self.setCentralWidget(central)
@@ -93,6 +119,19 @@ class MainWindow(QMainWindow):
         layout.addLayout(actions)
         self.status_label = QLabel("서비스: 대기 | 인증: 대기")
         layout.addWidget(self.status_label)
+        remote = QHBoxLayout()
+        self.remote_status = QLabel("발표용 화면: 준비 전")
+        remote.addWidget(self.remote_status)
+        self.remote_url = QLineEdit()
+        self.remote_url.setReadOnly(True)
+        self.remote_url.setPlaceholderText("외부 접속 주소를 준비하는 중…")
+        remote.addWidget(self.remote_url)
+        copy_url = QPushButton("주소 복사")
+        copy_url.clicked.connect(lambda: QApplication.clipboard().setText(self.remote_url.text()))
+        remote.addWidget(copy_url)
+        self.remote_password = QLabel("")
+        remote.addWidget(self.remote_password)
+        layout.addLayout(remote)
         self.log = QTextBrowser()
         self.log.setReadOnly(True)
         self.log.setOpenExternalLinks(True)
@@ -102,6 +141,7 @@ class MainWindow(QMainWindow):
         self.timer.timeout.connect(self.poll_logs)
         self.timer.start(1500)
         if start_helper:
+            self.start_dashboard()
             self.launch_helper()
         if auto_scan:
             QTimer.singleShot(0, self.refresh)
@@ -114,8 +154,99 @@ class MainWindow(QMainWindow):
                 safe_url = html.escape(url, quote=True)
                 self.log.append(html.escape(before).replace("\n", "<br>") +
                                 f'Google 지도: <a href="{safe_url}" style="color:#70b3ff">{safe_url}</a>')
+                self.publish_dashboard()
                 return
         self.log.append(html.escape(message).replace("\n", "<br>"))
+        self.publish_dashboard()
+
+    def presentation_snapshot(self) -> dict:
+        rows = []
+        for row, device in enumerate(self.devices):
+            key = device.key
+            location = self.last_location.get(key)
+            last_location = None
+            if location:
+                url = google_maps_url(location.get("lat"), location.get("lon"))
+                if url:
+                    last_location = {"lat": str(location.get("lat", "")),
+                                     "lon": str(location.get("lon", "")), "map_url": url}
+            def column(index: int) -> str:
+                item = self.devices_table.item(row, index)
+                return item.text() if item else "대기"
+            rows.append({"ipv4": device.ipv4, "mac": device.mac, "ipv6": device.ipv6,
+                         "status": column(3), "dns": column(4), "web": column(5),
+                         "location": column(6), "info": self.device_info.get(key),
+                         "last_location": last_location})
+        return {"topology": self.topology_label.text(),
+                "status": "공격 중" if self.running else "평시",
+                "domain": self.domain_input.text().strip(),
+                "devices": rows,
+                "logs": self.log.toPlainText().splitlines()[-100:]}
+
+    def publish_dashboard(self) -> None:
+        if self.dashboard is not None:
+            self.dashboard.update(self.presentation_snapshot())
+
+    def start_dashboard(self) -> None:
+        try:
+            self.dashboard = DashboardServer()
+            self.dashboard.start()
+            self.publish_dashboard()
+            self.remote_password.setText(f"계정 presenter · 암호 {self.dashboard.password}")
+        except OSError as exc:
+            self.dashboard = None
+            self.remote_status.setText("발표용 화면: 서버 시작 실패")
+            self.append(f"발표용 화면 서버 시작 실패: {exc}")
+            return
+        if not shutil.which("ngrok"):
+            self.remote_status.setText("발표용 화면: ngrok 설치 필요")
+            self.append("외부 발표용 주소를 열려면 ngrok 설치와 계정 설정이 필요합니다.")
+            return
+        self.remote_status.setText("발표용 화면: 연결 중…")
+        self.tunnel = QProcess(self)
+        self.tunnel.setProcessChannelMode(QProcess.MergedChannels)
+        self.tunnel.readyReadStandardOutput.connect(self.read_tunnel)
+        self.tunnel.finished.connect(self.tunnel_finished)
+        self.tunnel.start("ngrok", ["http", str(self.dashboard.port), "--log", "stdout",
+                                    "--log-format", "json", "--inspect=false"])
+
+    def read_tunnel(self) -> None:
+        if self.tunnel is None:
+            return
+        self.tunnel_buffer += bytes(self.tunnel.readAllStandardOutput())
+        while b"\n" in self.tunnel_buffer:
+            raw, self.tunnel_buffer = self.tunnel_buffer.split(b"\n", 1)
+            line = raw.decode(errors="replace")
+            url = parse_ngrok_url(line)
+            if url:
+                self.remote_url.setText(url)
+                self.remote_status.setText("발표용 화면: 연결됨")
+                self.append("발표용 조회 주소: " + url)
+                continue
+            try:
+                entry = json.loads(line)
+                if entry.get("lvl") in ("eror", "crit"):
+                    self.tunnel_error = str(entry.get("err") or entry.get("msg") or "연결 오류")[:300]
+            except ValueError:
+                self.tunnel_error = line[:300]
+
+    def tunnel_finished(self, *_args) -> None:
+        if self.closing:
+            return
+        self.remote_url.clear()
+        self.remote_status.setText("발표용 화면: 연결 실패")
+        self.append("발표용 외부 연결 종료: " + (self.tunnel_error or "ngrok 상태를 확인하세요"))
+
+    def stop_dashboard(self) -> None:
+        self.closing = True
+        if self.tunnel is not None and self.tunnel.state() != QProcess.NotRunning:
+            self.tunnel.terminate()
+            if not self.tunnel.waitForFinished(3000):
+                self.tunnel.kill()
+                self.tunnel.waitForFinished(3000)
+        if self.dashboard is not None:
+            self.dashboard.stop()
+            self.dashboard = None
 
     def launch_helper(self) -> None:
         self.helper = QProcess(self)
@@ -184,6 +315,7 @@ class MainWindow(QMainWindow):
                 self.update_evidence()
         self.update_evidence()
         self.update_actions()
+        self.publish_dashboard()
 
     def refresh(self) -> None:
         try:
@@ -314,6 +446,7 @@ class MainWindow(QMainWindow):
         warning = " | 기존 스푸핑 프로세스 실행 중" if self.external_spoofers else ""
         mode = "공격 중" if self.running else "평시"
         self.status_label.setText(f"상태: {mode} | 서비스: {existing or self.services.status()} | 인증: {'준비' if self.helper_ready else '대기'}{warning}")
+        self.publish_dashboard()
 
     def start_lab(self) -> None:
         if not self.start_button.isEnabled() or self.helper is None:
@@ -426,6 +559,7 @@ class MainWindow(QMainWindow):
             button = self.devices_table.cellWidget(row, 7)
             if button:
                 button.setEnabled(key in self.device_info)
+        self.publish_dashboard()
 
     def handle_event(self, event: Event) -> None:
         key = self.source_aliases.get(event.ipv4, event.ipv4)
@@ -489,6 +623,7 @@ class MainWindow(QMainWindow):
                 return
         self.services.stop()
         self.restore_ipv6()
+        self.stop_dashboard()
         super().closeEvent(event)
 
 
@@ -526,6 +661,7 @@ def main() -> int:
             window.helper.waitForFinished(15000)
         window.services.stop()
         window.restore_ipv6()
+        window.stop_dashboard()
 
 
 if __name__ == "__main__":

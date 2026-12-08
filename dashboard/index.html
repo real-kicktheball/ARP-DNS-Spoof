@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ARP DNS Spoof · 발표 화면</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><div><p class="eyebrow">HOTSPOT LAB · LIVE VIEW</p><h1>ARP DNS Spoof</h1></div><span id="connection" class="badge">연결 중</span></header>
+    <section class="overview" aria-label="상태 요약">
+      <div><small>네트워크</small><strong id="topology">확인 중…</strong></div>
+      <div><small>현재 상태</small><strong id="status">대기</strong></div>
+      <div><small>도메인</small><strong id="domain">—</strong></div>
+    </section>
+    <section class="panel">
+      <div class="panel-heading"><h2>연결 기기</h2><span id="updated">—</span></div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>IPv4</th><th>MAC</th><th>IPv6</th><th>선택 / 상태</th><th>DNS 관측</th><th>웹 접속</th><th>위치 공유</th><th>기기 정보</th></tr></thead>
+        <tbody id="devices"><tr><td colspan="8" class="empty">기기 정보를 기다리는 중…</td></tr></tbody>
+      </table></div>
+    </section>
+    <section class="panel"><div class="panel-heading"><h2>실시간 로그</h2><span>읽기 전용</span></div><pre id="logs" aria-live="polite">새 이벤트를 기다리는 중…</pre></section>
+    <p class="footnote">발표용 조회 화면 · 네트워크 조작은 Kali 앱에서만 가능합니다.</p>
+  </main>
+  <dialog id="info-dialog"><div class="dialog-heading"><h2>기기 정보</h2><button id="close-dialog" type="button" aria-label="닫기">×</button></div><div id="info-content"></div></dialog>
+</body>
+</html>
