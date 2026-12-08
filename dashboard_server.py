@@ -17,11 +17,15 @@ STATIC = {
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
+PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 class DashboardServer:
     def __init__(self):
-        self.password = secrets.token_urlsafe(24)
+        self.password = "-".join(
+            "".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(4))
+            for _ in range(3)
+        )
         self._snapshot = b"{}"
         self._lock = threading.Lock()
         self._server: ThreadingHTTPServer | None = None
