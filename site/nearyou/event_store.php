@@ -6,6 +6,12 @@ function visitor_ip(): string {
 
 function record_event(array $data): void {
     $path = __DIR__ . '/../../logs/events.jsonl';
+    $directory = dirname($path);
+    if (!is_dir($directory) && !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+        http_response_code(500);
+        echo 'Failed to create event directory';
+        return;
+    }
     $data['ip'] = visitor_ip();
     $data['at'] = gmdate('c');
     $line = json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
