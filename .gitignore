@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.superpowers/
+logs/
+*.log
+*.jsonl
+*.pcap
+*.pcapng
+*.pem
+*.key
+.env
+.env.*
+known_ipv6.json
