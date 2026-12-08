@@ -15,11 +15,11 @@ import time
 import psutil
 from PyQt5.QtCore import QProcess, QTimer, Qt
 from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QHBoxLayout, QLabel,
-    QCheckBox, QLineEdit, QMainWindow, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
+    QCheckBox, QDialog, QLineEdit, QMainWindow, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem,
     QTextBrowser, QVBoxLayout, QWidget)
 
 from discovery import Device, DiscoveryError, Topology, discover_topology, scan_devices
-from event_monitor import Event, EventMonitor
+from event_monitor import Event, EventMonitor, google_maps_url
 from ipv6_runtime import Ipv6Lease
 from services import ServiceManager, find_existing_services
 
@@ -47,6 +47,7 @@ class MainWindow(QMainWindow):
         self.helper_buffer = b""
         self.services = ServiceManager(STATE)
         self.device_info: dict[str, dict] = {}
+        self.last_location: dict[str, dict] = {}
         self.location_shared: set[str] = set()
         self.dns_seen: set[str] = set()
         self.web_seen: set[str] = set()
@@ -178,6 +179,7 @@ class MainWindow(QMainWindow):
                 self.dns_seen.clear()
                 self.web_seen.clear()
                 self.device_info.clear()
+                self.last_location.clear()
                 self.location_shared.clear()
                 self.update_evidence()
         self.update_evidence()
@@ -323,6 +325,7 @@ class MainWindow(QMainWindow):
         self.dns_seen.clear()
         self.web_seen.clear()
         self.device_info.clear()
+        self.last_location.clear()
         self.location_shared.clear()
         self.update_evidence()
         self.append("공격 준비: " + ", ".join(self.pending_target_keys))
@@ -375,7 +378,25 @@ class MainWindow(QMainWindow):
                   ("CPU 코어", "cores"), ("RAM", "ram"), ("GPU", "render"),
                   ("가로", "wd"), ("세로", "ht"))
         lines = [f"주소: {ipv4}"] + [f"{label}: {data[key]}" for label, key in fields if data.get(key)]
-        QMessageBox.information(self, "기기 정보", "\n".join(lines))
+        content = "<br>".join(html.escape(str(line)) for line in lines)
+        location = self.last_location.get(ipv4)
+        if location:
+            url = google_maps_url(location.get("lat"), location.get("lon"))
+            if url:
+                content += ("<br><br>마지막 공유 위치: "
+                            f'<a href="{html.escape(url, quote=True)}">Google 지도에서 보기</a>')
+        dialog = QDialog(self)
+        dialog.setWindowTitle("기기 정보")
+        dialog.resize(440, 280)
+        layout = QVBoxLayout(dialog)
+        details = QTextBrowser(dialog)
+        details.setOpenExternalLinks(True)
+        details.setHtml(content)
+        layout.addWidget(details)
+        close_button = QPushButton("닫기", dialog)
+        close_button.clicked.connect(dialog.accept)
+        layout.addWidget(close_button)
+        dialog.exec_()
 
     def update_evidence(self) -> None:
         for row, device in enumerate(self.devices):
@@ -401,6 +422,7 @@ class MainWindow(QMainWindow):
             self.device_info[key] = event.payload
         elif event.kind == "seeker_location" and event.payload and event.payload.get("status") == "success":
             self.location_shared.add(key)
+            self.last_location[key] = event.payload
         self.append(event.message)
         self.update_evidence()
 
