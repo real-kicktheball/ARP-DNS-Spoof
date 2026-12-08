@@ -494,12 +494,35 @@ class MainWindow(QMainWindow):
 
 def main() -> int:
     app = QApplication(sys.argv)
-    window = MainWindow()
+    splash = QWidget()
+    splash.setWindowTitle("ARP DNS Spoof")
+    splash.setFixedSize(540, 260)
+    splash.setStyleSheet("background: #161d2b; color: #f5f7fb;")
+    splash_layout = QVBoxLayout(splash)
+    splash_layout.setAlignment(Qt.AlignCenter)
+    title = QLabel("ARP DNS Spoof")
+    title.setAlignment(Qt.AlignCenter)
+    title.setStyleSheet("font-size: 32px; font-weight: 700; letter-spacing: 2px;")
+    splash_layout.addWidget(title)
+    subtitle = QLabel("핫스팟 연결과 기기 탐색을 준비하고 있습니다…")
+    subtitle.setAlignment(Qt.AlignCenter)
+    subtitle.setStyleSheet("font-size: 14px; color: #aab8cc; margin-top: 12px;")
+    splash_layout.addWidget(subtitle)
+    splash.show()
+    app.processEvents()
+
+    window = MainWindow(auto_scan=False)
     def graceful_shutdown(_signal, _frame):
         QTimer.singleShot(0, window.close)
     signal.signal(signal.SIGTERM, graceful_shutdown)
     signal.signal(signal.SIGINT, graceful_shutdown)
-    window.show()
+    def finish_startup():
+        try:
+            window.refresh()
+        finally:
+            window.show()
+            splash.close()
+    QTimer.singleShot(0, finish_startup)
     try:
         return app.exec_()
     finally:
