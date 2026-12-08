@@ -25,6 +25,8 @@ The GUI uses per-device firewall rules. It saves forwarding settings before chan
 
 IPv6-only devices appear as **IPv6 전용** when they answer multicast or a direct probe. If the Wi-Fi profile has IPv6 disabled, scanning enables it temporarily; Stop or window close restores the previous disabled state. Recently observed link-local IPv6 addresses are kept for one hour and actively rechecked, so disconnected devices are not shown as live. A sleeping phone may need its screen woken before it responds. For an IPv6-only participant, the tool serves an AAAA record and HTTPS over the Kali machine's global IPv6 address.
 
+When Wi-Fi provides no usable IPv6 address to the Kali machine, selected devices that also have IPv4 use IPv4 only. IPv6-only participants need a network-provided IPv6 prefix; a link-local address alone cannot serve the demo page through a domain name.
+
 ## Dependencies
 
 Python 3 with PyQt5, psutil, and Scapy, plus `nmcli`, `ip`, `nmap`, `pkexec`, `arpspoof`, `iptables`, `ip6tables`, `dnsmasq`, `php`, `nginx`, `openssl`, and `dig`.

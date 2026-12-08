@@ -274,10 +274,19 @@ class MainWindow(QMainWindow):
         self.update_actions()
 
     def start_payload(self) -> dict:
+        selected = self.selected_devices()
+        if not self.local_ipv6 and any(not device.ipv4 for device in selected):
+            raise RuntimeError("IPv6 전용 기기를 선택했지만 현재 Wi-Fi가 사용 가능한 IPv6 주소를 제공하지 않습니다")
+        targets = []
+        for device in selected:
+            target = asdict(device)
+            if not self.local_ipv6:
+                target["ipv6"] = ""
+            targets.append(target)
         return {"command": "replace" if self.running else "start",
                 "domain": self.domain_input.text().strip().lower(),
                 "topology": asdict(self.topology),
-                "targets": [asdict(device) for device in self.selected_devices()]}
+                "targets": targets}
 
     def external_spoofing_active(self) -> bool:
         for process in psutil.process_iter(["name"]):
@@ -312,9 +321,14 @@ class MainWindow(QMainWindow):
         if not self.domain_input.text().strip():
             QMessageBox.warning(self, "도메인", "도메인을 입력하세요.")
             return
-        payload = self.start_payload()
         self.pending_target_keys = {device.key for device in self.selected_devices()}
         if self.running:
+            try:
+                payload = self.start_payload()
+            except RuntimeError as exc:
+                self.pending_target_keys = None
+                self.append(f"대상 변경 실패: {exc}")
+                return
             self.starting = True
             self.append("공격 대상 변경 중: " + ", ".join(self.pending_target_keys))
             self.update_actions()
@@ -333,8 +347,9 @@ class MainWindow(QMainWindow):
             self.starting = True
             self.update_actions()
             self.local_ipv6 = self.ipv6_lease.ensure_enabled(self.topology.interface)
-            if any(device.ipv6 for device in self.selected_devices()) and not self.local_ipv6:
-                raise RuntimeError("IPv6 대상이 있지만 Kali에 IPv6 주소가 없습니다")
+            payload = self.start_payload()
+            if not self.local_ipv6 and any(device.ipv6 for device in self.selected_devices()):
+                self.append("Wi-Fi에 IPv6 주소가 없어 IPv4가 있는 기기는 IPv4만 사용합니다.")
             self.services.start(self.domain_input.text().strip().lower(), TEMPLATE,
                                 self.topology.local_ipv4, self.topology.gateway, self.topology.interface,
                                 local_ipv6=self.local_ipv6)
