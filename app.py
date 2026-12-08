@@ -493,24 +493,17 @@ class MainWindow(QMainWindow):
 
 
 def main() -> int:
+    if sys.stdout.isatty():
+        cyan = "\033[96m"
+        bold = "\033[1m"
+        reset = "\033[0m"
+        print(f"\n{cyan}╭──────────────────────────────────────────────╮")
+        print("│                                              │")
+        print(f"│{bold}{'A R P   D N S   S P O O F'.center(46)}{reset}{cyan}│")
+        print(f"│{'HOTSPOT LAB'.center(46)}│")
+        print(f"╰──────────────────────────────────────────────╯{reset}")
+        print("  Wi-Fi와 연결 기기를 확인하는 중…\n", flush=True)
     app = QApplication(sys.argv)
-    splash = QWidget()
-    splash.setWindowTitle("ARP DNS Spoof")
-    splash.setFixedSize(540, 260)
-    splash.setStyleSheet("background: #161d2b; color: #f5f7fb;")
-    splash_layout = QVBoxLayout(splash)
-    splash_layout.setAlignment(Qt.AlignCenter)
-    title = QLabel("ARP DNS Spoof")
-    title.setAlignment(Qt.AlignCenter)
-    title.setStyleSheet("font-size: 32px; font-weight: 700; letter-spacing: 2px;")
-    splash_layout.addWidget(title)
-    subtitle = QLabel("핫스팟 연결과 기기 탐색을 준비하고 있습니다…")
-    subtitle.setAlignment(Qt.AlignCenter)
-    subtitle.setStyleSheet("font-size: 14px; color: #aab8cc; margin-top: 12px;")
-    splash_layout.addWidget(subtitle)
-    splash.show()
-    app.processEvents()
-
     window = MainWindow(auto_scan=False)
     def graceful_shutdown(_signal, _frame):
         QTimer.singleShot(0, window.close)
@@ -520,8 +513,10 @@ def main() -> int:
         try:
             window.refresh()
         finally:
+            if sys.stdout.isatty():
+                status = "준비 완료" if window.topology else "Wi-Fi 확인 필요"
+                print(f"  {status} — 관리 화면을 엽니다.\n", flush=True)
             window.show()
-            splash.close()
     QTimer.singleShot(0, finish_startup)
     try:
         return app.exec_()
