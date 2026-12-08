@@ -15,9 +15,11 @@ The page lives in this project's `site/nearyou` directory. It displays the visit
 
 ## Presentation view on another network
 
-On startup, the GUI starts a separate **read-only** dashboard and asks the locally installed, configured `ngrok` agent for an HTTPS URL. Copy the URL from the GUI's **발표용 화면** row to the presentation computer. The browser asks for HTTP Basic authentication: username `presenter`, password shown beside the URL in the Kali GUI in a readable `xxxx-xxxx-xxxx` format. The dashboard updates every two seconds and shows the device table, status, log, device information, and the last shared location's Google Maps link. It cannot select devices or start/stop spoofing. The assigned ngrok dev domain stays the same when the same account restarts the app, but the site is reachable only while the GUI is running. Closing the GUI stops the dashboard and ngrok process; the password changes on the next launch.
+On startup, the GUI starts a separate **read-only** dashboard and asks the locally installed, configured `ngrok` agent for an HTTPS URL. Copy the URL from the GUI's **발표용 화면** row to the presentation computer. The browser asks for HTTP Basic authentication: username `presenter`, password shown beside the URL in the Kali GUI in a readable `xxxx-xxxx-xxxx` format. The dashboard updates every two seconds and shows the device table, status, log, device information, and the last shared location's Google Maps link. After location sharing, a map link appears directly in the device row and an already open device information dialog updates automatically. It cannot select devices or start/stop spoofing. The assigned ngrok dev domain stays the same when the same account restarts the app, but the site is reachable only while the GUI is running. Closing the GUI stops the dashboard and ngrok process; the password changes on the next launch.
 
 `ngrok` must be installed and signed in once on the Kali machine for external access. Its account token stays in ngrok's local configuration and is not included in this repository. If ngrok is unavailable, the local demonstration GUI still runs and shows the connection error in its log. Share the dashboard URL and password only with the presenter because it contains participant IP, device, and shared location data.
+
+The presentation view shows locations shared during the current app session. After restarting the GUI, participants must share again; older log records are not assigned to newly discovered devices because hotspot IP addresses can be reused.
 
 ## Status meanings
 

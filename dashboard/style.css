@@ -27,6 +27,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .pill { display: inline-block; border-radius: 999px; padding: 5px 9px; background: #2c394b; }
 .pill.yes { background: #174b3e; color: #baf5d8; }
 .pill.active { background: #354484; color: #d7e0ff; }
+.map-link { margin-left: 10px; font-weight: 600; }
 button { border: 1px solid #4776ad; border-radius: 8px; background: #24486d; color: #edf6ff; padding: 7px 12px; cursor: pointer; font: inherit; }
 button:hover { background: #32618d; }
 button:disabled { opacity: .4; cursor: default; }

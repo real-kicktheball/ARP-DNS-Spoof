@@ -1,6 +1,8 @@
 const byId = id => document.getElementById(id);
 const dialog = byId('info-dialog');
+let openInfoKey = null;
 byId('close-dialog').addEventListener('click', () => dialog.close());
+dialog.addEventListener('close', () => { openInfoKey = null; });
 
 function cell(row, value) {
   const td = document.createElement('td');
@@ -18,7 +20,36 @@ function stateCell(row, value) {
   row.append(td);
 }
 
-function showInfo(device) {
+function mapUrl(location) {
+  try {
+    const url = new URL(location.map_url);
+    if (url.origin === 'https://www.google.com' && url.pathname === '/maps/search/' && url.searchParams.get('api') === '1') {
+      return url.href;
+    }
+  } catch (_) { /* Ignore invalid URLs. */ }
+  return '';
+}
+
+function locationCell(row, device) {
+  const td = document.createElement('td');
+  const pill = document.createElement('span');
+  pill.className = 'pill' + (device.location === '확인' ? ' yes' : '');
+  pill.textContent = device.location || '대기';
+  td.append(pill);
+  const url = device.last_location && mapUrl(device.last_location);
+  if (url) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.className = 'map-link';
+    link.textContent = '지도 ↗';
+    td.append(link);
+  }
+  row.append(td);
+}
+
+function renderInfo(device) {
   const content = byId('info-content');
   content.replaceChildren();
   const fields = [['주소', device.ipv4 || device.ipv6], ['OS', device.info.os],
@@ -39,18 +70,21 @@ function showInfo(device) {
       line.textContent = `${label}: ${value}`;
       content.append(line);
     }
-    try {
-      const url = new URL(location.map_url);
-      if (url.origin === 'https://www.google.com' && url.pathname === '/maps/search/' && url.searchParams.get('api') === '1') {
-        const link = document.createElement('a');
-        link.href = url.href;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = 'Google 지도에서 보기 ↗';
-        content.append(link);
-      }
-    } catch (_) { /* Invalid location URL: show coordinates only. */ }
+    const url = mapUrl(location);
+    if (url) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Google 지도에서 보기 ↗';
+      content.append(link);
+    }
   }
+}
+
+function showInfo(device) {
+  openInfoKey = device.ipv4 || device.ipv6;
+  renderInfo(device);
   dialog.showModal();
 }
 
@@ -68,7 +102,7 @@ function render(state) {
     stateCell(row, device.status);
     stateCell(row, device.dns);
     stateCell(row, device.web);
-    stateCell(row, device.location);
+    locationCell(row, device);
     const info = document.createElement('td');
     const button = document.createElement('button');
     button.textContent = '정보 보기';
@@ -84,6 +118,11 @@ function render(state) {
     empty.colSpan = 8;
     empty.className = 'empty';
     tbody.append(row);
+  }
+  if (dialog.open && openInfoKey) {
+    const current = (state.devices || []).find(device => (device.ipv4 || device.ipv6) === openInfoKey);
+    if (current && current.info) renderInfo(current);
+    else dialog.close();
   }
   byId('logs').textContent = (state.logs || []).join('\n') || '새 이벤트를 기다리는 중…';
   byId('updated').textContent = `마지막 갱신 ${new Date().toLocaleTimeString('ko-KR')}`;
