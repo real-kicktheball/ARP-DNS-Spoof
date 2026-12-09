@@ -1,40 +1,49 @@
 # Hotspot Lab GUI
 
-One screen for an **opt-in hotspot demonstration**. It detects the connected Wi-Fi gateway, scans IPv4 and responsive IPv6 neighbors, and lets the operator select more than one participant device. Only explicitly selected devices are passed to the privileged network helper.
+**동의 기반(opt-in) 핫스팟 시연**을 하나의 화면에서 수행하는 도구입니다. 연결된 Wi-Fi 게이트웨이를 감지하고, IPv4와 응답하는 IPv6 이웃을 스캔하며, 운영자가 하나 이상의 참가 기기를 선택할 수 있게 합니다. 명시적으로 선택한 기기만 권한을 가진 네트워크 헬퍼로 전달됩니다.
 
-## Run
+![메인 화면 — 게이트웨이 감지 및 기기 탐색](docs/main.png)
+
+> 스크린샷의 IP·IPv6 주소, 스캔 범위, 위치 좌표는 개인정보 보호를 위해 가려 두었습니다.
+
+## 실행
 
 ```sh
 cd hotspot-lab-gui
 ./launcher.sh
 ```
 
-The GUI requests administrator authentication once when it opens. Check the gateway and observed device list, tick consenting participants in the **선택 / 상태** column (or use **전체 선택**), then press **공격**. Each row shows **공격 중** or **평시**. To change targets while running, change the checkboxes and press **공격** again; the network helper replaces the target set while the web and DNS services stay up. **중지** removes the rules and processes started by this GUI and restores the forwarding values it changed. Checked boxes remain checked so you can start again after stopping. Closing the GUI also stops its own session. If manual `arpspoof` or Bettercap is already running, Attack stays disabled to avoid duplicate spoofing; stop those manual tools and their rules before starting a managed session.
+GUI는 시작할 때 한 번 관리자 인증을 요청합니다. 게이트웨이와 관측된 기기 목록을 확인한 뒤, **선택 / 상태** 열에서 동의한 참가자를 체크(또는 **전체 선택** 사용)하고 **공격**을 누릅니다. 각 행에는 **공격 중** 또는 **평시** 상태가 표시됩니다. 실행 중에 대상을 바꾸려면 체크박스를 변경하고 **공격**을 다시 누르면, 웹·DNS 서비스는 유지된 채 네트워크 헬퍼가 대상 집합만 교체합니다. **중지**는 이 GUI가 생성한 규칙과 프로세스를 제거하고, 변경했던 포워딩 값을 복원합니다. 체크된 박스는 체크 상태로 남아 있어 중지 후 다시 시작할 수 있습니다. GUI를 닫아도 해당 세션은 중지됩니다. 수동 `arpspoof`나 Bettercap이 이미 실행 중이면 중복 스푸핑을 막기 위해 **공격**이 비활성화됩니다. 관리 세션을 시작하기 전에 그 수동 도구와 규칙을 먼저 정리하세요.
 
-The page lives in this project's `site/nearyou` directory. It displays the visitor's IP and one **위치 공유하기** button. On load it records browser/device information; on button press it requests browser location permission. Results are written to `logs/events.jsonl` and summarized in the GUI with the visitor IP. A successful location result includes a clickable Google Maps link. The device row's **정보 보기** button becomes available when its OS/browser information arrives, even before location sharing; after location sharing, it also shows a link to that device's latest shared position. The original Seeker directory and `seeker.py` are not needed. The `test.com` certificate is temporary and self-signed, so clients may need to accept a browser warning. The GUI never installs trust certificates. Sleeping devices, client isolation, and encrypted DNS can limit the observed device list or the demonstration.
+![공격 실행 중 — 선택 기기 스푸핑 및 기기 정보 조회](docs/attack.png)
 
-## Presentation view on another network
+페이지는 이 프로젝트의 `site/nearyou` 디렉터리에 있습니다. 방문자의 IP와 **위치 공유하기** 버튼 하나를 표시합니다. 페이지 로드 시 브라우저·기기 정보를 기록하고, 버튼을 누르면 브라우저 위치 권한을 요청합니다. 결과는 `logs/events.jsonl`에 기록되고, 방문자 IP와 함께 GUI에 요약됩니다. 위치 공유에 성공하면 클릭 가능한 Google 지도 링크가 포함됩니다. 각 기기 행의 **정보 보기** 버튼은 OS/브라우저 정보가 도착하면(위치 공유 이전이라도) 활성화되며, 위치 공유 이후에는 해당 기기의 최근 공유 위치 링크도 함께 보여줍니다. 원본 Seeker 디렉터리와 `seeker.py`는 필요하지 않습니다. `test.com` 인증서는 임시 자체 서명 인증서이므로 클라이언트가 브라우저 경고를 수락해야 할 수 있습니다. GUI는 신뢰 인증서를 설치하지 않습니다. 절전 상태의 기기, 클라이언트 격리(client isolation), 암호화 DNS는 관측되는 기기 목록이나 시연 범위를 제한할 수 있습니다.
 
-On startup, the GUI starts a separate **read-only** dashboard and asks the locally installed, configured `ngrok` agent for an HTTPS URL. Copy the URL from the GUI's **발표용 화면** row to the presentation computer. The browser asks for HTTP Basic authentication: username `presenter`, password shown beside the URL in the Kali GUI in a readable `xxxx-xxxx-xxxx` format. The dashboard updates every two seconds and shows the device table, status, log, device information, and the last shared location's Google Maps link. After location sharing, a map link appears directly in the device row and an already open device information dialog updates automatically. It cannot select devices or start/stop spoofing. The assigned ngrok dev domain stays the same when the same account restarts the app, but the site is reachable only while the GUI is running. Closing the GUI stops the dashboard and ngrok process; the password changes on the next launch.
+![캡티브 페이지 — 방문자 IP 표시 및 위치 공유 버튼](docs/captive.png)
 
-`ngrok` must be installed and signed in once on the Kali machine for external access. Its account token stays in ngrok's local configuration and is not included in this repository. If ngrok is unavailable, the local demonstration GUI still runs and shows the connection error in its log. Share the dashboard URL and password only with the presenter because it contains participant IP, device, and shared location data.
+## 다른 네트워크에서 보는 발표용 화면
 
-The presentation view shows locations shared during the current app session. After restarting the GUI, participants must share again; older log records are not assigned to newly discovered devices because hotspot IP addresses can be reused.
+시작 시 GUI는 별도의 **읽기 전용** 대시보드를 띄우고, 로컬에 설치·구성된 `ngrok` 에이전트에 HTTPS URL을 요청합니다. GUI의 **발표용 화면** 행에 표시된 URL을 발표용 컴퓨터로 복사하세요. 브라우저는 HTTP 기본 인증을 요구합니다. 사용자 이름은 `presenter`, 비밀번호는 Kali GUI에서 URL 옆에 읽기 쉬운 `xxxx-xxxx-xxxx` 형식으로 표시됩니다. 대시보드는 2초마다 갱신되며 기기 표, 상태, 로그, 기기 정보, 그리고 마지막으로 공유된 위치의 Google 지도 링크를 보여줍니다. 위치 공유 후에는 지도 링크가 기기 행에 바로 나타나고, 이미 열려 있는 기기 정보 대화상자도 자동으로 갱신됩니다. 발표용 화면에서는 기기를 선택하거나 스푸핑을 시작/중지할 수 없습니다. 동일 계정으로 앱을 재시작하면 할당된 ngrok dev 도메인은 그대로 유지되지만, 사이트는 GUI가 실행 중일 때만 접근할 수 있습니다. GUI를 닫으면 대시보드와 ngrok 프로세스가 중지되고, 비밀번호는 다음 실행 시 변경됩니다.
 
-## Status meanings
+외부 접근을 위해서는 Kali 머신에서 `ngrok`을 설치하고 한 번 로그인해 두어야 합니다. 계정 토큰은 ngrok의 로컬 설정에 남으며 이 저장소에 포함되지 않습니다. ngrok을 사용할 수 없으면 로컬 시연 GUI는 그대로 실행되고 로그에 연결 오류를 표시합니다. 대시보드에는 참가자의 IP·기기·공유 위치 데이터가 담기므로 URL과 비밀번호는 발표자에게만 공유하세요.
 
-- **DNS 관측**: a DNS answer for `test.com` to that device appeared in a dnsmasq log.
-- **웹 접속**: a successful page request from that device appeared in the web access log.
-- **위치 공유**: that device submitted coordinates through the web page.
+발표용 화면은 현재 앱 세션 동안 공유된 위치만 표시합니다. GUI를 재시작하면 참가자가 다시 공유해야 하며, 핫스팟 IP는 재사용될 수 있으므로 이전 로그 기록은 새로 발견된 기기에 할당되지 않습니다.
 
-An observed DNS reply alone does not prove the page opened.
+## 상태 의미
 
-The GUI uses per-device firewall rules. It saves forwarding settings before changing them, removes only its own rules, and stops its own processes on Stop or window close. Changes made outside the GUI before Attack are outside that snapshot.
+- **DNS 관측**: 해당 기기에 대한 `test.com`의 DNS 응답이 dnsmasq 로그에 나타났습니다.
+- **웹 접속**: 해당 기기의 성공적인 페이지 요청이 웹 접근 로그에 나타났습니다.
+- **위치 공유**: 해당 기기가 웹 페이지를 통해 좌표를 제출했습니다.
 
-IPv6-only devices appear as **IPv6 전용** when they answer multicast or a direct probe. If the Wi-Fi profile has IPv6 disabled, scanning enables it temporarily; Stop or window close restores the previous disabled state. Recently observed link-local IPv6 addresses are kept for one hour and actively rechecked, so disconnected devices are not shown as live. A sleeping phone may need its screen woken before it responds. For an IPv6-only participant, the tool serves an AAAA record and HTTPS over the Kali machine's global IPv6 address.
+관측된 DNS 응답만으로는 페이지가 실제로 열렸다는 증거가 되지 않습니다.
 
-When Wi-Fi provides no usable IPv6 address to the Kali machine, selected devices that also have IPv4 use IPv4 only. IPv6-only participants need a network-provided IPv6 prefix; a link-local address alone cannot serve the demo page through a domain name.
+GUI는 기기별 방화벽 규칙을 사용합니다. 포워딩 설정을 변경하기 전에 저장하고, 자신이 만든 규칙만 제거하며, 중지하거나 창을 닫을 때 자신의 프로세스만 종료합니다. **공격** 이전에 GUI 외부에서 이루어진 변경은 이 스냅샷의 범위 밖입니다.
 
-## Dependencies
+IPv6 전용 기기는 멀티캐스트나 직접 프로브에 응답할 때 **IPv6 전용**으로 표시됩니다. Wi-Fi 프로필에서 IPv6가 비활성화되어 있으면 스캔 시 임시로 활성화하며, 중지하거나 창을 닫으면 이전의 비활성 상태로 복원합니다. 최근 관측된 링크-로컬 IPv6 주소는 1시간 동안 유지되며 능동적으로 재확인하므로, 연결이 끊긴 기기는 활성으로 표시되지 않습니다. 절전 중인 휴대폰은 응답 전에 화면을 깨워야 할 수 있습니다. IPv6 전용 참가자에 대해서는 Kali 머신의 전역 IPv6 주소를 통해 AAAA 레코드와 HTTPS를 제공합니다.
 
-Python 3 with PyQt5, psutil, and Scapy, plus `nmcli`, `ip`, `nmap`, `pkexec`, `arpspoof`, `iptables`, `ip6tables`, `dnsmasq`, `php`, `nginx`, `openssl`, and `dig`. External presentation view additionally requires a configured `ngrok` CLI.
+Wi-Fi가 Kali 머신에 사용 가능한 IPv6 주소를 제공하지 않으면, IPv4도 가진 선택 기기는 IPv4만 사용합니다. IPv6 전용 참가자에게는 네트워크가 제공하는 IPv6 프리픽스가 필요하며, 링크-로컬 주소만으로는 도메인 이름을 통해 시연 페이지를 제공할 수 없습니다.
+
+## 의존성
+
+PyQt5, psutil, Scapy가 포함된 Python 3와 함께 `nmcli`, `ip`, `nmap`, `pkexec`, `arpspoof`, `iptables`, `ip6tables`, `dnsmasq`, `php`, `nginx`, `openssl`, `dig`가 필요합니다. 외부 발표용 화면에는 추가로 구성된 `ngrok` CLI가 필요합니다.
+</content>
